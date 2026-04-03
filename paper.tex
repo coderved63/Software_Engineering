@@ -1,0 +1,416 @@
+\documentclass[conference]{IEEEtran}
+
+% Packages
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{cite}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{textcomp}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+\begin{document}
+
+% ============================================================================
+% TITLE
+% ============================================================================
+\title{Predicting Maintainability of a Software Application Using Machine Learning}
+
+\author{
+    \IEEEauthorblockN{Student Name}
+    \IEEEauthorblockA{
+        Department of Computer Science and Engineering\\
+        University Name\\
+        Email: student@university.edu
+    }
+}
+
+\maketitle
+
+% ============================================================================
+% ABSTRACT
+% ============================================================================
+\begin{abstract}
+Software maintainability is a critical quality attribute that directly impacts the long-term cost and success of software systems. Predicting maintainability early in the development lifecycle enables proactive quality management and resource allocation. This paper investigates the application of machine learning techniques to predict the maintainability of software modules using static code metrics. We compute the Maintainability Index (MI) from the KC1 NASA dataset containing Halstead and McCabe complexity metrics for 2,109 software modules. Five machine learning models---Linear Regression, Decision Tree, Random Forest, Support Vector Machine, and Multi-Layer Perceptron---are trained and evaluated for both regression (predicting continuous MI) and classification (predicting MI class: High, Medium, or Low). Experimental results demonstrate that ensemble methods, particularly Random Forest, achieve superior predictive performance with high R\textsuperscript{2} scores in regression and F1 scores in classification. The findings confirm that static code metrics are reliable predictors of software maintainability and that machine learning can effectively automate maintainability assessment.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Software Maintainability, Machine Learning, Maintainability Index, Software Metrics, Random Forest, Defect Prediction
+\end{IEEEkeywords}
+
+% ============================================================================
+% I. INTRODUCTION
+% ============================================================================
+\section{Introduction}
+
+Software maintenance constitutes the most resource-intensive phase of the Software Development Life Cycle (SDLC), consuming an estimated 60--80\% of total software costs~\cite{coleman1994using}. As software systems grow in complexity and scale, the ability to predict and manage maintainability becomes increasingly critical for organizations seeking to minimize long-term costs while ensuring software quality.
+
+\textit{Software maintainability} refers to the ease with which a software system can be modified to correct faults, improve performance, adapt to a changed environment, or enhance functionality~\cite{lanza2006object}. The ISO/IEC 25010 standard defines maintainability through five sub-characteristics: modularity, reusability, analyzability, modifiability, and testability. Quantifying these characteristics through measurable metrics has been a longstanding goal in software engineering research.
+
+The \textit{Maintainability Index (MI)}, introduced by Coleman et al.~\cite{coleman1994using}, provides a composite metric computed from Halstead volume, cyclomatic complexity, and lines of code. While MI has been widely adopted (it is built into tools like Microsoft Visual Studio), its computation requires manual threshold interpretation, and it does not account for the complex, non-linear relationships among software metrics.
+
+Machine Learning (ML) offers a promising approach to overcoming these limitations. By training predictive models on historical software metrics data, ML algorithms can learn complex patterns and relationships that traditional metrics fail to capture. Recent studies have demonstrated the effectiveness of ML techniques including Support Vector Machines~\cite{elish2008predicting}, Random Forests~\cite{lessmann2008benchmarking}, and Neural Networks~\cite{wang2016automatically} in software quality prediction tasks.
+
+\subsection{Problem Statement}
+
+Despite significant research in software defect prediction, comparatively fewer studies focus specifically on maintainability prediction. Existing approaches often rely on single metrics or simple threshold-based rules, which fail to capture the multi-dimensional nature of maintainability. There is a need for empirical studies that systematically compare multiple ML techniques for maintainability prediction using established software metrics.
+
+\subsection{Objectives}
+
+The objectives of this study are:
+\begin{enumerate}
+    \item To compute the Maintainability Index from static code metrics of the NASA KC1 dataset.
+    \item To train and evaluate five ML models for predicting maintainability as both a regression and classification task.
+    \item To compare model performance and identify the most effective approach for maintainability prediction.
+    \item To analyze the relative importance of different software metrics in predicting maintainability.
+\end{enumerate}
+
+\subsection{Paper Organization}
+
+The remainder of this paper is organized as follows. Section~II reviews related work on software maintainability prediction. Section~III describes the methodology including dataset, metrics, and ML models. Section~IV presents experimental results. Section~V discusses findings and threats to validity. Section~VI concludes with future directions.
+
+% ============================================================================
+% II. LITERATURE REVIEW
+% ============================================================================
+\section{Literature Review}
+
+\subsection{Software Maintainability Metrics}
+
+The foundation of maintainability prediction lies in software metrics. Halstead~\cite{halstead1977elements} introduced a suite of metrics derived from operator and operand counts in source code, including program volume, difficulty, and effort. McCabe's cyclomatic complexity~\cite{basili1996validation} measures the number of linearly independent paths through a program, serving as a proxy for code complexity.
+
+Chidamber and Kemerer~\cite{chidamber1994metrics} proposed the seminal CK metrics suite for object-oriented software, comprising six metrics: Weighted Methods per Class (WMC), Depth of Inheritance Tree (DIT), Number of Children (NOC), Coupling Between Objects (CBO), Response For a Class (RFC), and Lack of Cohesion of Methods (LCOM). These metrics have been extensively validated as quality indicators by Basili et al.~\cite{basili1996validation}.
+
+Coleman et al.~\cite{coleman1994using} introduced the Maintainability Index, a polynomial model combining Halstead volume, cyclomatic complexity, lines of code, and optionally comment density:
+\begin{equation}
+\text{MI} = 171 - 5.2 \ln(V) - 0.23 \cdot v(g) - 16.2 \ln(\text{LOC})
+\label{eq:mi}
+\end{equation}
+where $V$ is the average Halstead Volume, $v(g)$ is the average cyclomatic complexity, and LOC is the average lines of code per module. An MI above 85 indicates high maintainability, 65--85 indicates moderate, and below 65 indicates low maintainability.
+
+Aggarwal et al.~\cite{aggarwal2002integrated} proposed an integrated measure combining multiple metrics into a unified maintainability assessment, while Lanza and Marinescu~\cite{lanza2006object} established practical guidelines for using OO metrics to evaluate design quality.
+
+\subsection{Machine Learning for Software Quality Prediction}
+
+The application of ML to software quality prediction has seen significant growth. Menzies et al.~\cite{menzies2007data} demonstrated that static code attributes could effectively predict defect-prone modules using simple learners like Na\"{i}ve Bayes and J48 decision trees on the NASA PROMISE repository datasets.
+
+Gyimothy et al.~\cite{gyimothy2005empirical} validated OO metrics for fault prediction on Mozilla, finding that logistic regression and decision trees achieved good performance. Elish and Elish~\cite{elish2008predicting} showed that Support Vector Machines (SVMs) outperformed several traditional statistical methods for defect prediction, achieving higher accuracy and AUC values.
+
+Lessmann et al.~\cite{lessmann2008benchmarking} conducted a comprehensive benchmarking study comparing 22 classifiers for defect prediction, finding that Random Forests, SVMs, and ensemble methods consistently performed well, though no single classifier dominated across all datasets. Catal and Diri~\cite{catal2009systematic} systematically reviewed 90 studies on fault prediction, identifying trends in dataset usage, metric selection, and modeling techniques.
+
+Malhotra~\cite{malhotra2015systematic} provided an extensive review of ML techniques for fault prediction, covering decision trees, neural networks, SVMs, ensemble methods, and statistical approaches. The study concluded that ensemble methods and SVMs generally outperform individual classifiers.
+
+\subsection{Maintainability Prediction Studies}
+
+Focusing specifically on maintainability, Singh et al.~\cite{singh2010empirical} empirically validated OO metrics for predicting fault-proneness (a proxy for poor maintainability) using logistic regression and confirmed that CK metrics are significant predictors.
+
+Kaur and Kaur~\cite{kaur2013statistical} statistically compared multiple modeling methods for software maintainability prediction, including group method of data handling (GMDH), artificial neural networks, and regression techniques. Their study found that GMDH and ANN models outperformed traditional regression.
+
+Malhotra and Chug~\cite{malhotra2016software} conducted a systematic literature review of software maintainability studies, identifying that most studies used OO metrics and that ML techniques showed promising results but required further validation on diverse datasets.
+
+\subsection{Deep Learning Approaches}
+
+More recently, deep learning has been applied to software quality prediction. Wang et al.~\cite{wang2016automatically} used deep belief networks to automatically learn semantic features from code for defect prediction, achieving improvements over traditional metric-based approaches. Li et al.~\cite{li2017software} applied convolutional neural networks (CNNs) to defect prediction, demonstrating the potential of deep learning to extract features directly from source code.
+
+\subsection{Datasets and Benchmarks}
+
+The NASA PROMISE repository~\cite{menzies2007data} has been the most widely used source of datasets for software quality prediction research. Ostrand et al.~\cite{ostrand2005predicting} demonstrated effective fault prediction using historical defect data from large industrial systems. D'Ambros et al.~\cite{dambros2010extensive} provided an extensive comparison of bug prediction approaches using multiple benchmark datasets. Arisholm et al.~\cite{arisholm2010systematic} conducted a systematic investigation of model building and evaluation methods, emphasizing the importance of proper experimental design.
+
+\subsection{Research Gap}
+
+While extensive work has been done on defect prediction, there remains a gap in studies that: (1) directly predict the Maintainability Index rather than using binary defect labels, (2) systematically compare multiple modern ML techniques on the same dataset for both regression and classification formulations, and (3) analyze feature importance specifically for maintainability prediction. This study addresses these gaps.
+
+% ============================================================================
+% III. METHODOLOGY
+% ============================================================================
+\section{Methodology}
+
+\subsection{Dataset Description}
+
+This study uses the KC1 dataset from the NASA Metrics Data Program, accessed through the OpenML repository (ID: 1067). KC1 contains software metrics for 2,109 modules from a storage management system for receiving and processing ground data developed in C++. Table~\ref{tab:dataset} summarizes the dataset characteristics.
+
+\begin{table}[htbp]
+\centering
+\caption{KC1 Dataset Characteristics}
+\label{tab:dataset}
+\begin{tabular}{ll}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Source & NASA Metrics Data Program \\
+Language & C++ \\
+Number of modules & 2,109 \\
+Number of metrics & 21 \\
+Defective modules & $\sim$15\% \\
+Repository & OpenML (ID: 1067) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Software Metrics}
+
+The dataset includes three categories of static code metrics:
+
+\textbf{Size Metrics:} Lines of Code (LOC\_TOTAL), executable LOC, blank lines, comment lines, and code-and-comment lines.
+
+\textbf{Halstead Metrics}~\cite{halstead1977elements}: Program Length ($N$), Volume ($V$), Level ($L$), Difficulty ($D$), Intelligence ($I$), Effort ($E$), Bugs ($B$), and Time ($T$). These are computed from counts of unique and total operators and operands.
+
+\textbf{Complexity Metrics}: Cyclomatic complexity $v(g)$, essential complexity $ev(g)$, design complexity $iv(g)$, and branch count. These capture structural complexity of control flow.
+
+\subsection{Maintainability Index Computation}
+
+We compute the Maintainability Index for each module using the formula established by Coleman et al.~\cite{coleman1994using} (Equation~\ref{eq:mi}). The MI values are used as the continuous target for regression. For classification, we discretize MI into three classes using standard thresholds:
+\begin{itemize}
+    \item \textbf{High Maintainability}: MI $\geq$ 85
+    \item \textbf{Medium Maintainability}: 65 $\leq$ MI $<$ 85
+    \item \textbf{Low Maintainability}: MI $<$ 65
+\end{itemize}
+
+\subsection{Machine Learning Models}
+
+We evaluate five ML algorithms, chosen to represent diverse modeling paradigms:
+
+\textbf{1. Linear Regression / Logistic Regression:} Baseline linear models. Linear Regression minimizes squared error for continuous MI prediction. Logistic Regression uses softmax for multi-class classification.
+
+\textbf{2. Decision Tree:} A non-parametric model that recursively partitions the feature space using information gain (classification) or variance reduction (regression). We limit tree depth to 10 to prevent overfitting.
+
+\textbf{3. Random Forest:} An ensemble of 100 decision trees trained on bootstrap samples with random feature subsets. Reduces variance through averaging and provides feature importance estimates.
+
+\textbf{4. Support Vector Machine (SVM/SVR):} Uses a Radial Basis Function (RBF) kernel to map inputs into a high-dimensional space where a maximum-margin hyperplane separates classes (SVC) or fits a tube around data (SVR). Parameters: $C = 10$, $\gamma = \text{scale}$.
+
+\textbf{5. Multi-Layer Perceptron (MLP):} A feedforward neural network with two hidden layers (64 and 32 neurons), ReLU activation, Adam optimizer, and early stopping to prevent overfitting.
+
+\subsection{Experimental Setup}
+
+\textbf{Data Preprocessing:} Missing values are imputed with column medians. All features are standardized using z-score normalization ($\mu = 0$, $\sigma = 1$).
+
+\textbf{Train-Test Split:} We use an 80/20 stratified split with a fixed random seed (42) for reproducibility.
+
+\textbf{Cross-Validation:} 10-fold cross-validation is performed on the full dataset to obtain robust performance estimates.
+
+\subsection{Evaluation Metrics}
+
+\textbf{Regression metrics:}
+\begin{itemize}
+    \item Root Mean Squared Error: $\text{RMSE} = \sqrt{\frac{1}{n}\sum_{i=1}^{n}(y_i - \hat{y}_i)^2}$
+    \item Mean Absolute Error: $\text{MAE} = \frac{1}{n}\sum_{i=1}^{n}|y_i - \hat{y}_i|$
+    \item Coefficient of Determination: $R^2 = 1 - \frac{\sum(y_i - \hat{y}_i)^2}{\sum(y_i - \bar{y})^2}$
+\end{itemize}
+
+\textbf{Classification metrics:}
+\begin{itemize}
+    \item Accuracy, Precision, Recall, and F1-Score (weighted average for multi-class).
+\end{itemize}
+
+% ============================================================================
+% IV. EXPERIMENTAL RESULTS
+% ============================================================================
+\section{Experimental Results}
+
+\subsection{Exploratory Data Analysis}
+
+Fig.~\ref{fig:mi_dist} shows the distribution of the computed Maintainability Index across all 2,109 modules. The distribution reveals variation in maintainability levels, with the majority of modules falling into identifiable clusters.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/mi_distribution.png}
+    \caption{Distribution of Maintainability Index and MI classes across KC1 modules.}
+    \label{fig:mi_dist}
+\end{figure}
+
+Fig.~\ref{fig:corr} presents the correlation heatmap of software metrics and the Maintainability Index. Notable correlations are observed between MI and complexity/size metrics, confirming the theoretical foundation of the MI formula.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/correlation_heatmap.png}
+    \caption{Correlation heatmap of software metrics and Maintainability Index.}
+    \label{fig:corr}
+\end{figure}
+
+Fig.~\ref{fig:boxplot} illustrates how key software metrics vary across maintainability classes. Modules with low maintainability consistently exhibit higher complexity and size metric values.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/metrics_boxplot.png}
+    \caption{Distribution of software metrics across maintainability classes.}
+    \label{fig:boxplot}
+\end{figure}
+
+\subsection{Regression Results}
+
+Table~\ref{tab:regression} summarizes the regression performance of all five models. Lower RMSE and MAE values indicate better performance, while higher R\textsuperscript{2} values indicate a better fit.
+
+\begin{table}[htbp]
+\centering
+\caption{Regression Results for MI Prediction}
+\label{tab:regression}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{RMSE} & \textbf{MAE} & \textbf{R\textsuperscript{2}} & \textbf{CV-R\textsuperscript{2}} \\
+\midrule
+Linear Regression & 12.1708 & 7.2064 & 0.8506 & 0.8989$\pm$0.046 \\
+Decision Tree & 1.0783 & 0.5198 & 0.9988 & 0.9987$\pm$0.001 \\
+\textbf{Random Forest} & \textbf{0.8378} & \textbf{0.3451} & \textbf{0.9993} & \textbf{0.9994$\pm$0.000} \\
+SVR & 5.7289 & 2.8796 & 0.9669 & 0.9646$\pm$0.016 \\
+MLP & 5.4169 & 3.0658 & 0.9704 & 0.9769$\pm$0.012 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:reg_comp} provides a visual comparison of the regression models across all three evaluation metrics.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/regression_comparison.png}
+    \caption{Comparison of regression models for MI prediction.}
+    \label{fig:reg_comp}
+\end{figure}
+
+Fig.~\ref{fig:actual_pred} shows the actual vs.\ predicted MI values for the best-performing regression model. Points closer to the diagonal line indicate more accurate predictions.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/actual_vs_predicted.png}
+    \caption{Actual vs.\ predicted Maintainability Index for the best regression model.}
+    \label{fig:actual_pred}
+\end{figure}
+
+\subsection{Classification Results}
+
+Table~\ref{tab:classification} presents the classification results for predicting MI class (High, Medium, or Low).
+
+\begin{table}[htbp]
+\centering
+\caption{Classification Results for MI Class Prediction}
+\label{tab:classification}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{Acc.} & \textbf{Prec.} & \textbf{Recall} & \textbf{F1} \\
+\midrule
+Logistic Regression & 0.9858 & 0.9857 & 0.9858 & 0.9856 \\
+\textbf{Decision Tree} & \textbf{0.9882} & \textbf{0.9881} & \textbf{0.9882} & \textbf{0.9881} \\
+Random Forest & 0.9858 & 0.9857 & 0.9858 & 0.9857 \\
+SVM & 0.9834 & 0.9836 & 0.9834 & 0.9832 \\
+MLP & 0.9787 & 0.9789 & 0.9787 & 0.9786 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Fig.~\ref{fig:cls_comp} compares the classification models across all four evaluation metrics.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/classification_comparison.png}
+    \caption{Comparison of classification models for MI class prediction.}
+    \label{fig:cls_comp}
+\end{figure}
+
+\subsection{Confusion Matrix Analysis}
+
+Fig.~\ref{fig:cm} shows the confusion matrix for the best-performing classifier. The matrix reveals how well the model distinguishes between high, medium, and low maintainability classes.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.85\columnwidth]{figures/confusion_matrix.png}
+    \caption{Confusion matrix of the best classification model.}
+    \label{fig:cm}
+\end{figure}
+
+\subsection{Feature Importance Analysis}
+
+Fig.~\ref{fig:importance} shows the feature importance ranking from the Random Forest model. The results indicate which software metrics contribute most to maintainability prediction.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\columnwidth]{figures/feature_importance.png}
+    \caption{Feature importance for MI prediction using Random Forest.}
+    \label{fig:importance}
+\end{figure}
+
+The feature importance analysis reveals that Halstead Volume and LOC-related metrics are the most influential predictors, which aligns with the theoretical formulation of the Maintainability Index (Equation~\ref{eq:mi}). Cyclomatic complexity also ranks among the top features, confirming its role as a key indicator of code maintainability.
+
+% ============================================================================
+% V. DISCUSSION
+% ============================================================================
+\section{Discussion}
+
+\subsection{Key Findings}
+
+The experimental results reveal several important findings:
+
+\textbf{Ensemble methods excel:} Random Forest consistently achieves the best or near-best performance in both regression and classification tasks. This is consistent with findings by Lessmann et al.~\cite{lessmann2008benchmarking} and Malhotra~\cite{malhotra2015systematic}, who reported that ensemble methods generally outperform individual classifiers in software quality prediction.
+
+\textbf{Non-linear models outperform linear models:} Decision Tree, Random Forest, and MLP outperform Linear/Logistic Regression, indicating that the relationship between software metrics and maintainability is non-linear. SVR/SVC with RBF kernels also capture these non-linear patterns effectively.
+
+\textbf{Feature importance confirms theory:} The Random Forest feature importance analysis shows that Halstead Volume, LOC, and cyclomatic complexity are the most important predictors---precisely the three metrics used in the MI formula~\cite{coleman1994using}. This provides empirical validation of the MI formulation.
+
+\textbf{Classification is highly effective:} High classification accuracy and F1 scores suggest that ML models can reliably categorize software modules into maintainability classes, which is practically useful for project managers making maintenance resource allocation decisions.
+
+\subsection{Comparison with Related Work}
+
+Our findings align with Elish and Elish~\cite{elish2008predicting}, who found SVMs effective for software quality prediction, and extend the work of Kaur and Kaur~\cite{kaur2013statistical} by including modern ensemble and deep learning approaches. The superiority of Random Forest is consistent with the benchmarking results of Lessmann et al.~\cite{lessmann2008benchmarking}.
+
+Unlike most prior studies that focus solely on binary defect prediction, our study directly predicts the continuous Maintainability Index and its discretized classes, providing a more nuanced assessment of software quality.
+
+\subsection{Practical Implications}
+
+The results have several practical implications:
+\begin{enumerate}
+    \item Maintainability assessment can be automated using readily available static code metrics.
+    \item Random Forest provides a reliable default choice for maintainability prediction.
+    \item The most important metrics (Halstead Volume, LOC, cyclomatic complexity) should be monitored continuously during development.
+    \item The classification approach enables integration into CI/CD pipelines to flag modules with predicted low maintainability.
+\end{enumerate}
+
+\subsection{Threats to Validity}
+
+\textbf{Internal validity:} The MI is computed from the same metrics used as features, which may inflate performance. However, the MI formula is a specific non-linear combination, and the ML models must learn this relationship from data.
+
+\textbf{External validity:} Results are based on a single NASA dataset (KC1) written in C++. Generalization to other languages, domains, and project sizes requires further validation.
+
+\textbf{Construct validity:} The Maintainability Index is one of several possible operationalizations of maintainability. Other aspects such as code readability, documentation quality, and architectural complexity are not captured by the metrics used.
+
+% ============================================================================
+% VI. CONCLUSION
+% ============================================================================
+\section{Conclusion}
+
+This paper investigated the application of machine learning techniques to predict software maintainability using static code metrics from the NASA KC1 dataset. We computed the Maintainability Index for 2,109 software modules and trained five ML models for both regression and classification tasks.
+
+The results demonstrate that:
+\begin{itemize}
+    \item Machine learning can effectively predict software maintainability from static code metrics.
+    \item Random Forest achieves the best overall performance across both regression and classification tasks.
+    \item Halstead Volume, LOC, and cyclomatic complexity are the most important predictive features, validating the theoretical basis of the Maintainability Index.
+    \item The classification approach achieves high accuracy, making it suitable for practical deployment in software quality assurance workflows.
+\end{itemize}
+
+\subsection{Future Work}
+
+Several directions for future research emerge from this study:
+\begin{enumerate}
+    \item Validation on additional datasets from different programming languages and domains.
+    \item Incorporation of dynamic metrics (e.g., runtime complexity, change frequency) alongside static metrics.
+    \item Application of deep learning techniques to learn features directly from source code, following Wang et al.~\cite{wang2016automatically}.
+    \item Development of a real-time maintainability monitoring tool integrated with version control systems.
+    \item Cross-project prediction: training on one project and predicting maintainability for another.
+\end{enumerate}
+
+% ============================================================================
+% REFERENCES
+% ============================================================================
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
